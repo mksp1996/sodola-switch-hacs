@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from .const import IF_TABLE, IFX_TABLE, PHYSICAL, PHY_SENSOR, CPU_TABLE, STORAGE_TABLE, METRICS, MODEL_OID, VENDOR
+from .const import IF_TABLE, IFX_TABLE, PHYSICAL, PHY_SENSOR, CPU_TABLE, STORAGE_TABLE, METRICS, MODEL_OID, VENDOR, UCD_CPU_IDLE, UCD_RAM_TOTAL, UCD_RAM_AVAILABLE
 
 def integer(value):
     """Return an integer only for valid numeric values."""
@@ -158,3 +158,25 @@ def add_rates(current, previous, elapsed, uptime, last_uptime):
             a, b = port[f"{direction}_bytes"], old[f"{direction}_bytes"]
             if a is not None and b is not None and a >= b:
                 port[f"{direction}_rate"] = round((a - b) * 8 / elapsed / 1_000_000, 3)
+
+def ucd_utilization(values):
+    """Use optional UCD-SNMP-MIB values without assuming vendor OIDs."""
+    result = {}
+    idle = integer(values.get(UCD_CPU_IDLE))
+    if idle is not None and 0 <= idle <= 100:
+        result["cpu_usage"] = 100 - idle
+    total = integer(values.get(UCD_RAM_TOTAL))
+    available = integer(values.get(UCD_RAM_AVAILABLE))
+    if total is not None and total > 0 and available is not None and 0 <= available <= total:
+        result["memory_usage"] = round(100 * (total - available) / total, 2)
+    return result
+
+def metric_snapshot(host_metrics, ucd_metrics, overrides):
+    """Keep unknown resources visible as unavailable. Never substitute zero."""
+    values = {"cpu_usage": None, "memory_usage": None}
+    sources = {"cpu_usage": "not_reported", "memory_usage": "not_reported"}
+    for source, readings in (("UCD-SNMP-MIB", ucd_metrics), ("HOST-RESOURCES-MIB", host_metrics), ("custom_oid", overrides)):
+        for key, value in readings.items():
+            values[key] = value
+            sources[key] = source
+    return values, sources

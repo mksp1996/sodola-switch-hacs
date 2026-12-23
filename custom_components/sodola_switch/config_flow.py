@@ -7,9 +7,9 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers import selector
-from .const import DOMAIN, CONF_COMMUNITY, CONF_INTERVAL, CONF_METRICS, DEFAULT_INTERVAL, DEFAULT_PORT
+from .const import DOMAIN, CONF_COMMUNITY, CONF_INTERVAL, CONF_METRICS, DEFAULT_INTERVAL, DEFAULT_PORT, CONF_FIRMWARE_CHECK, CONF_FIRMWARE_OID
 from .coordinator import read_system
-from .model import is_sodola, parse_metrics
+from .model import is_sodola, parse_metrics, normalize_oid
 from .snmp import SnmpClient, SnmpError
 
 def _schema(defaults):
@@ -61,18 +61,31 @@ class SodolaOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             try:
                 mappings = parse_metrics(user_input.get(CONF_METRICS, "{}"))
-                return self.async_create_entry(title="", data={
-                    CONF_INTERVAL: user_input[CONF_INTERVAL],
-                    CONF_METRICS: mappings,
-                })
+                firmware_oid = user_input.get(CONF_FIRMWARE_OID, "").strip()
+                if firmware_oid:
+                    try:
+                        firmware_oid = normalize_oid(firmware_oid)
+                    except ValueError:
+                        errors[CONF_FIRMWARE_OID] = "invalid_oid"
+                if not errors:
+                    return self.async_create_entry(title="", data={
+                        CONF_INTERVAL: user_input[CONF_INTERVAL],
+                        CONF_METRICS: mappings,
+                        CONF_FIRMWARE_CHECK: user_input.get(CONF_FIRMWARE_CHECK, False),
+                        CONF_FIRMWARE_OID: firmware_oid,
+                    })
             except (ValueError, TypeError, OverflowError):
                 errors[CONF_METRICS] = "invalid_metrics"
         current = user_input or {
             CONF_INTERVAL: self.config_entry.options.get(CONF_INTERVAL, self.config_entry.data.get(CONF_INTERVAL, DEFAULT_INTERVAL)),
             CONF_METRICS: json.dumps(self.config_entry.options.get(CONF_METRICS, {}), indent=2),
+            CONF_FIRMWARE_CHECK: self.config_entry.options.get(CONF_FIRMWARE_CHECK, False),
+            CONF_FIRMWARE_OID: self.config_entry.options.get(CONF_FIRMWARE_OID, ""),
         }
         schema = vol.Schema({
             vol.Required(CONF_INTERVAL, default=current[CONF_INTERVAL]): vol.All(vol.Coerce(int), vol.Range(min=15, max=600)),
+            vol.Optional(CONF_FIRMWARE_CHECK, default=current.get(CONF_FIRMWARE_CHECK, False)): bool,
+            vol.Optional(CONF_FIRMWARE_OID, default=current.get(CONF_FIRMWARE_OID, "")): str,
             vol.Optional(CONF_METRICS, default=current.get(CONF_METRICS, "{}")): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         })
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

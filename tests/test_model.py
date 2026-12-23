@@ -61,5 +61,39 @@ class ModelTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.parse_metrics(raw)
 
+
+class ResourceTests(unittest.TestCase):
+    def test_ucd_fallback(self):
+        values = {c.UCD_CPU_IDLE:"93", c.UCD_RAM_TOTAL:"32768", c.UCD_RAM_AVAILABLE:"8192"}
+        self.assertEqual(m.ucd_utilization(values), {"cpu_usage":7, "memory_usage":75})
+        values[c.UCD_RAM_AVAILABLE] = "40000"
+        values[c.UCD_CPU_IDLE] = "-1"
+        self.assertEqual(m.ucd_utilization(values), {})
+
+    def test_metric_precedence(self):
+        values, sources = m.metric_snapshot({"cpu_usage":5}, {"cpu_usage":8, "memory_usage":67}, {"memory_usage":62})
+        self.assertEqual(values, {"cpu_usage":5,"memory_usage":62})
+        self.assertEqual(sources, {"cpu_usage":"HOST-RESOURCES-MIB","memory_usage":"custom_oid"})
+        values, sources = m.metric_snapshot({}, {}, {})
+        self.assertIsNone(values["cpu_usage"])
+        self.assertIsNone(values["memory_usage"])
+
+class FirmwareTests(unittest.TestCase):
+    def test_catalog_exact_model(self):
+        f = importlib.import_module("sodola_switch.firmware")
+        html = "<ul><li>SL510S-4T2XS:No update</li><li>SL510S-4T2XS-150:Version 2.0.1</li></ul>"
+        self.assertEqual(f.parse_catalog(html), {"status":"no_public_update","latest_version":None})
+        self.assertEqual(f.parse_catalog("<p>SL510S-4T2XS: <a>Version 1.1.1.35</a></p>"), {"status":"firmware_listed","latest_version":"1.1.1.35"})
+        self.assertEqual(f.parse_catalog("<li>SL510S-4T2XS: HRRF_F11135_2026.01.01</li>")["latest_version"], None)
+        self.assertEqual(f.parse_catalog("<li>SL510S-4T2XS-150: Version 1.2</li>")["status"], "not_listed")
+        self.assertEqual(f.parse_catalog("<li>SL510S-4T2XS: Version 1.2</li><li>SL510S-4T2XS: Version 1.3</li>")["status"], "ambiguous")
+
+    def test_version_comparison(self):
+        f = importlib.import_module("sodola_switch.firmware")
+        self.assertTrue(f.is_newer("1.1.1.35","1.1.1.34"))
+        self.assertFalse(f.is_newer("1.1.1.33","1.1.1.34"))
+        self.assertFalse(f.is_newer("1.1.1.35","Unknown"))
+        self.assertTrue(f.is_newer("  v1.2.0  ","1.1.1.34"))
+
 if __name__ == "__main__":
     unittest.main()

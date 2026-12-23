@@ -13,5 +13,7 @@ async def async_get_config_entry_diagnostics(hass, entry):
         "port_fields": {str(idx): sorted(k for k, v in p.items() if v is not None and k not in ("name", "alias")) for idx, p in data.get("ports", {}).items()},
         "physical_sensor_types": [s["kind"] for s in data.get("physical", {}).values()],
         "available_metrics": [k for k, v in data.get("metrics", {}).items() if v is not None],
+        "metric_sources": data.get("metric_sources", {}),
+        "firmware_catalog_status": data.get("firmware_catalog", {}).get("status"),
         "custom_metric_keys": sorted(entry.options.get(CONF_METRICS, {})),
     }

@@ -30,3 +30,11 @@ METRICS = {
     "cpu_usage": ("CPU utilization", "percent"),
     "memory_usage": ("Memory utilization", "percent"),
 }
+
+# Net-SNMP's optional UCD-SNMP-MIB scalars.
+UCD_CPU_IDLE = "1.3.6.1.4.1.2021.11.11.0"
+UCD_RAM_TOTAL = "1.3.6.1.4.1.2021.4.5.0"
+UCD_RAM_AVAILABLE = "1.3.6.1.4.1.2021.4.6.0"
+CONF_FIRMWARE_CHECK = "firmware_check"
+CONF_FIRMWARE_OID = "firmware_oid"
+FIRMWARE_CATALOG_URL = "https://www.sodola-network.com/pages/firmware-updated-for-sodola-managed-switch"

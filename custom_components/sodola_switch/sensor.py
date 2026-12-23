@@ -2,7 +2,7 @@
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfDataRate, UnitOfInformation, UnitOfTemperature, UnitOfTime
 from homeassistant.helpers.entity import EntityCategory
-from .const import METRICS
+from .const import METRICS, FIRMWARE_CATALOG_URL
 from .entity import SodolaEntity, discover_entities
 
 SYSTEM_FIELDS = {
@@ -53,6 +53,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             unit, device_class = KIND[item["kind"]]
             entities.append(SodolaSensor(coordinator, "physical", "value",
                             (item["name"], unit, device_class, SensorStateClass.MEASUREMENT), idx))
+        entities.append(SodolaSensor(coordinator, "firmware_catalog", "status", ("Firmware catalog status", None, None, None), diagnostic=True))
         for key in data["metrics"]:
             name, kind = METRICS[key]
             unit, device_class = KIND[kind]
@@ -68,6 +69,14 @@ class SodolaSensor(SodolaEntity, SensorEntity):
         self.section, self.key, self.idx = section, key, idx
         name, unit, device_class, state_class = desc
         self._attr_name = f"{prefix} {name}" if prefix else name
+        if section == "metrics" and key in ("cpu_usage", "memory_usage"):
+            self._attr_translation_key = key
+            del self._attr_name
+        elif section == "firmware_catalog":
+            self._attr_translation_key = "firmware_catalog_status"
+            del self._attr_name
+            self._attr_options = ["disabled", "not_checked", "unsupported_model", "not_listed", "ambiguous", "no_public_update", "firmware_listed", "check_failed"]
+            device_class = SensorDeviceClass.ENUM
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
         self._attr_state_class = state_class
@@ -90,6 +99,10 @@ class SodolaSensor(SodolaEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if self.section == "metrics":
+            return {"source": self.coordinator.data.get("metric_sources", {}).get(self.key)}
+        if self.section == "firmware_catalog":
+            return {"official_catalog": FIRMWARE_CATALOG_URL}
         if self.section != "ports":
             return None
         port = self.coordinator.data["ports"].get(self.idx, {})

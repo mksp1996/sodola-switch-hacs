@@ -7,7 +7,7 @@ from .const import CONF_COMMUNITY
 from .coordinator import SodolaCoordinator
 from .snmp import SnmpClient, SnmpError
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.UPDATE]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     client = await hass.async_add_executor_job(SnmpClient, entry.data[CONF_HOST], entry.data[CONF_PORT], entry.data[CONF_COMMUNITY])

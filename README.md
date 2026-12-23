@@ -4,7 +4,7 @@
 
 Local, **read-only SNMPv2c monitoring** for the SODOLA SL510S-4T2XS (4× 10G RJ45, 2× SFP+). Other switches reporting enterprise OID 27282 or a SODOLA system description may also work.
 
-**Status: 0.1.0 experimental.** Standard MIBs are implemented; data parsers are tested with synthetic fixtures and the PySNMP transport is tested against a local simulated SNMPv2c agent. A live switch and Home Assistant installation have not yet been tested. Private vendor OIDs for the SL510S-4T2XS firmware are not verified; they are not hard-coded.
+**Status: 0.2.0 experimental.** Standard MIBs are implemented; data parsers are tested with synthetic fixtures and the PySNMP transport is tested against a local simulated SNMPv2c agent. A live switch and Home Assistant installation have not yet been tested. Private vendor OIDs for the SL510S-4T2XS firmware are not verified; they are not hard-coded.
 
 ## Installation
 
@@ -14,7 +14,7 @@ Local, **read-only SNMPv2c monitoring** for the SODOLA SL510S-4T2XS (4× 10G RJ4
 4. In **Settings → Devices & services → Add integration**, search **SODOLA Switch**. Enter the local switch IP/hostname, port (161), SNMP community and interval (30 s).
 5. If you use Home Assistant's newer Marketplace instead of HACS, follow its custom repository installation flow if available. Manual fallback: copy `custom_components/sodola_switch` into Home Assistant's `config/custom_components/` directory, then restart and add the integration.
 
-The integration depends on Home Assistant's built-in SNMP integration so Home Assistant selects its own PySNMP version without conflicting pins. The SNMP transport tests pass with PySNMP 7.1.22 and 7.1.27. Minimum declared Home Assistant version: 2025.12. Compatibility with every HA release is not established.
+The integration declares PySNMP directly (7.1.22 or newer in the 7.x series), without requiring the built-in SNMP component to load. The SNMP transport tests pass with PySNMP 7.1.22 and 7.1.27. Minimum declared Home Assistant version: 2025.12. Compatibility with every HA release is not established.
 
 ## Entities
 
@@ -25,12 +25,25 @@ The integration depends on Home Assistant's built-in SNMP integration so Home As
 | Ports | Link state, admin status, speed, receive/transmit errors | IF-MIB |
 | Traffic | 64-bit RX/TX byte counters and measured Mbit/s | IF-MIB ifXTable |
 | Hardware | Temperature / fan RPM sensors | ENTITY-SENSOR-MIB, if available |
-| Resources | CPU usage and memory usage | HOST-RESOURCES-MIB, if available |
+| Resources | CPU and RAM utilization (always visible, unavailable if not reported) | HOST-RESOURCES-MIB, UCD-SNMP-MIB fallback, verified custom OID overrides |
+| Firmware | Installed version, public catalog status, vendor and manual upgrade links | SNMP ENTITY-MIB / optional version OID and official SODOLA catalog |
 | Hardware/resources | Explicit CPU, chassis, PHY temperature, fan, CPU and RAM utilization | Optional user-verified OID mappings |
 
 Only Ethernet interfaces are displayed, including copper and SFP+ if advertised by the switch. The SNMP agent determines which entities exist. No fake measurements are generated. Traffic rate is calculated from consecutive 64-bit counters; the first reading, disconnected links and counter resets have no rate.
 
-No write requests, port controls, VLAN changes, reboot commands, cloud service, login to the web UI, or default/hard-coded passwords.
+No SNMP write requests, port controls, VLAN changes, reboot commands, automatic firmware upload, web login, or default/hard-coded passwords. The optional firmware catalog check only retrieves a public manufacturer page, without transmitting device identifiers or credentials.
+
+## Firmware updates (0.2.0)
+
+The firmware update entity shows the installed version if exposed by ENTITY-MIB or a verified firmware-version OID configured in Options. Enable **Check public SODOLA firmware catalog** in the integration options to check the manufacturer's list every 12 hours. The catalog status sensor explicitly distinguishes no public update, no entry, an ambiguous entry, a network failure and an actual listing. An unknown latest version is not treated as an up-to-date device. Only explicit dotted versions are compared, and downgrades are not offered.
+
+The public [SODOLA firmware catalog](https://www.sodola-network.com/pages/firmware-updated-for-sodola-managed-switch) currently lists no public update for SL510S-4T2XS. Contact SODOLA for firmware matched to the exact hardware revision before upgrading. In Home Assistant, open the device's **Visit device** link, then **Management → Firmware → Manual Upgrade → Image / Upgrade / HTTP**. Save and export your configuration, obtain a compatible manufacturer image, then upload it using the switch's own interface. Do not interrupt power or skip required intermediate firmware versions.
+
+**Direct installation from HA is deliberately not enabled yet:** the precise HTTP login, multipart upload endpoint and success verification for this firmware are not documented. No other model's firmware or guessed endpoint is used. To implement a verified direct installer, provide the sanitized upload form HTML and login/HTTP request details without credentials, cookies, tokens or firmware contents. Do not trigger an upload just to gather these details.
+
+## CPU and RAM (0.2.0)
+
+Both percent sensors are visible immediately, even when unavailable. Data selection: explicit verified custom OID > HOST-RESOURCES-MIB > UCD-SNMP-MIB. The source attribute shows which was used. UCD CPU is 100 minus reported idle percentage; UCD RAM is allocated minus reported available RAM divided by total, which can differ from the vendor web UI's accounting. If the device does not advertise any relevant OIDs, use the existing custom mappings or provide sanitized SNMP OID/value pairs from two readings while comparing the web UI. No synthetic data or zero-filled metrics.
 
 ## Firmware-specific sensors
 

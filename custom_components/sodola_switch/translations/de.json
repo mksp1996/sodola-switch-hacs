@@ -29,12 +29,38 @@
         "description": "Optionale JSON-Zuordnung: {\"cpu_temperature\":{\"oid\":\"<numerische OID>\",\"factor\":0.01}}. Nur geprüfte OIDs und Skalierungen verwenden. {} für automatische Standard-MIB-Erkennung.",
         "data": {
           "interval": "Abfrageintervall (Sekunden)",
-          "metrics": "Eigene OID-Zuordnungen (JSON)"
+          "metrics": "Eigene OID-Zuordnungen (JSON)",
+          "firmware_check": "Öffentlichen SODOLA-Firmwarekatalog prüfen (Internet)",
+          "firmware_oid": "Optionale OID der Firmwareversion"
         }
       }
     },
     "error": {
-      "invalid_metrics": "Ungültiges JSON, Messwertname, numerische OID oder positiver Faktor erforderlich."
+      "invalid_metrics": "Ungültiges JSON, Messwertname, numerische OID oder positiver Faktor erforderlich.",
+      "invalid_oid": "Ungültige numerische OID."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu_usage": {
+        "name": "CPU-Auslastung"
+      },
+      "memory_usage": {
+        "name": "RAM-Auslastung"
+      },
+      "firmware_catalog_status": {
+        "name": "Firmware-Katalogstatus",
+        "state": {
+          "disabled": "Deaktiviert",
+          "not_checked": "Noch nicht geprüft",
+          "unsupported_model": "Nicht unterstütztes Modell",
+          "not_listed": "Modell nicht gelistet",
+          "ambiguous": "Mehrdeutige Einträge",
+          "no_public_update": "Kein öffentliches Update",
+          "firmware_listed": "Firmware gelistet",
+          "check_failed": "Abfrage fehlgeschlagen"
+        }
+      }
     }
   }
 }

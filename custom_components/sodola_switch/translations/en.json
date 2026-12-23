@@ -29,12 +29,38 @@
         "description": "Optional JSON mappings: {\"cpu_temperature\":{\"oid\":\"<numeric OID>\",\"factor\":0.01}}. Use verified OIDs and scaling only; leave {} for automatic standard MIB discovery.",
         "data": {
           "interval": "Polling interval (seconds)",
-          "metrics": "Custom metric mappings (JSON)"
+          "metrics": "Custom metric mappings (JSON)",
+          "firmware_check": "Check public SODOLA firmware catalog (Internet)",
+          "firmware_oid": "Optional SNMP firmware version OID"
         }
       }
     },
     "error": {
-      "invalid_metrics": "Invalid JSON, metric name, numeric OID or positive scaling factor."
+      "invalid_metrics": "Invalid JSON, metric name, numeric OID or positive scaling factor.",
+      "invalid_oid": "Invalid numeric OID."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu_usage": {
+        "name": "CPU utilization"
+      },
+      "memory_usage": {
+        "name": "Memory utilization"
+      },
+      "firmware_catalog_status": {
+        "name": "Firmware catalog status",
+        "state": {
+          "disabled": "Disabled",
+          "not_checked": "Not checked",
+          "unsupported_model": "Unsupported model",
+          "not_listed": "Model not listed",
+          "ambiguous": "Ambiguous entries",
+          "no_public_update": "No public update",
+          "firmware_listed": "Firmware listed",
+          "check_failed": "Check failed"
+        }
+      }
     }
   }
 }
