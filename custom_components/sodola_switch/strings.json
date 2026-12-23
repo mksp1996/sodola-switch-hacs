@@ -31,7 +31,9 @@
           "interval": "Polling interval (seconds)",
           "metrics": "Custom metric mappings (JSON)",
           "firmware_check": "Check public SODOLA firmware catalog (Internet)",
-          "firmware_oid": "Optional SNMP firmware version OID"
+          "firmware_oid": "Optional SNMP firmware version OID",
+          "web_username": "Web username",
+          "web_password": "Web password (optional, blank disables)"
         }
       }
     },
