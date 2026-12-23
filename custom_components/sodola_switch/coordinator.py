@@ -1,6 +1,9 @@
 """Coordinate one poll for all entities."""
 from __future__ import annotations
 import asyncio
+import aiohttp
+from homeassistant.const import CONF_HOST
+from .web import WebClient
 from datetime import timedelta
 import logging
 from time import monotonic
@@ -26,6 +29,7 @@ class SodolaCoordinator(DataUpdateCoordinator):
         self.entry = entry
         self.client = client
         self.last_time = None
+        self.web = WebClient(entry.data[CONF_HOST], entry.options.get('web_username', 'admin'), entry.options['web_password']) if entry.options.get('web_password') else None
         self.firmware_catalog = FirmwareCatalog(hass)
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
                          update_interval=timedelta(seconds=entry.options.get(CONF_INTERVAL, entry.data.get(CONF_INTERVAL, DEFAULT_INTERVAL))))
@@ -75,6 +79,16 @@ class SodolaCoordinator(DataUpdateCoordinator):
                           info.get("uptime"), previous.get("system", {}).get("uptime"))
                 self.last_time = now
                 result = {"system": info, "ports": ports, "physical": parse_phy(phy, physical), "metrics": metrics, "metric_sources": sources}
+            if self.web:
+                try:
+                    async with asyncio.timeout(20):
+                        web_metrics = await self.web.read()
+                    for key, value in web_metrics.items():
+                        if key not in mappings:
+                            result["metrics"][key] = value
+                            result["metric_sources"][key] = "web_api"
+                except (aiohttp.ClientError, OSError, ValueError, KeyError, TypeError, TimeoutError):
+                    _LOGGER.debug("Optional SODOLA web telemetry unavailable")
             # Vendor catalog is independent of the local SNMP timeout. A failure
             # never makes the device's SNMP sensors unavailable.
             result["firmware_catalog"] = await self.firmware_catalog.check(
