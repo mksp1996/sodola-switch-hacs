@@ -3,15 +3,15 @@
     "@mksp1996"
   ],
   "config_flow": true,
-  "dependencies": [
-    "snmp"
-  ],
+  "dependencies": [],
   "documentation": "https://github.com/mksp1996/sodola-switch-hacs",
   "domain": "sodola_switch",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/mksp1996/sodola-switch-hacs/issues",
   "name": "SODOLA Switch",
-  "requirements": [],
-  "version": "0.1.0"
+  "requirements": [
+    "pysnmp>=7.1.22,<8"
+  ],
+  "version": "0.1.1"
 }
