@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SODOLA-Switch verbinden",
+        "description": "Aktiviere SNMPv2c mit Leserechten im Switch und gib seine lokale IPv4-Adresse oder seinen Hostnamen ein.",
+        "data": {
+          "host": "IP-Adresse oder Hostname",
+          "port": "SNMP-UDP-Port",
+          "community": "SNMP-Community (nur Lesen)",
+          "interval": "Abfrageintervall (Sekunden)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine gültige SNMP-Antwort. Prüfe Community, Netzwerk und Port.",
+      "unsupported": "SNMP-Gerätekennung entspricht weder SODOLA noch Enterprise 27282.",
+      "invalid_host": "Gib eine IPv4-Adresse oder einen Hostnamen ohne URL oder Port ein.",
+      "invalid_community": "Gib eine nicht leere Lese-Community ein."
+    },
+    "abort": {
+      "already_configured": "Dieses Gerät ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Abfrage und optionale Hardware-Sensoren",
+        "description": "Optionale JSON-Zuordnung: {\"cpu_temperature\":{\"oid\":\"<numerische OID>\",\"factor\":0.01}}. Nur geprüfte OIDs und Skalierungen verwenden. {} für automatische Standard-MIB-Erkennung.",
+        "data": {
+          "interval": "Abfrageintervall (Sekunden)",
+          "metrics": "Eigene OID-Zuordnungen (JSON)"
+        }
+      }
+    },
+    "error": {
+      "invalid_metrics": "Ungültiges JSON, Messwertname, numerische OID oder positiver Faktor erforderlich."
+    }
+  }
+}

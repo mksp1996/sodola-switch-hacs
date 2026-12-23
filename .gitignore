@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.deps/
+.ha-deps/
+.uv-cache/
+install-ha.log
+.deps22/

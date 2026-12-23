@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect SODOLA switch",
+        "description": "Enable read-only SNMPv2c on the switch. Enter its local IPv4 address or hostname and community.",
+        "data": {
+          "host": "Host",
+          "port": "SNMP UDP port",
+          "community": "Read-only community",
+          "interval": "Polling interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No valid SNMP response. Verify credentials, network and port.",
+      "unsupported": "SNMP identity is not recognized as SODOLA or enterprise 27282.",
+      "invalid_host": "Enter an IPv4 address or hostname without a URL or port.",
+      "invalid_community": "Enter a non-empty read-only community."
+    },
+    "abort": {
+      "already_configured": "This endpoint is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling and optional hardware metrics",
+        "description": "Optional JSON mappings: {\"cpu_temperature\":{\"oid\":\"<numeric OID>\",\"factor\":0.01}}. Use verified OIDs and scaling only; leave {} for automatic standard MIB discovery.",
+        "data": {
+          "interval": "Polling interval (seconds)",
+          "metrics": "Custom metric mappings (JSON)"
+        }
+      }
+    },
+    "error": {
+      "invalid_metrics": "Invalid JSON, metric name, numeric OID or positive scaling factor."
+    }
+  }
+}
