@@ -9,7 +9,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([SodolaFirmwareUpdate(entry.runtime_data)])
 
 class SodolaFirmwareUpdate(SodolaEntity, UpdateEntity):
-    _attr_name = None
+    _attr_name = "Firmware update"
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_title = "SODOLA Switch Firmware"
     _attr_release_url = FIRMWARE_CATALOG_URL
@@ -33,6 +33,8 @@ class SodolaFirmwareUpdate(SodolaEntity, UpdateEntity):
     @property
     def release_summary(self):
         status = self.coordinator.data.get("firmware_catalog", {}).get("status")
+        if status == "check_failed":
+            return "Firmware catalog request failed. Installed firmware is known; latest firmware is unverified."
         if status == "no_public_update":
             return "The official SODOLA catalog lists no public update for this model. Contact SODOLA to verify firmware compatibility."
         return "Only install model- and hardware-revision-matched firmware supplied by SODOLA. Use Management > Firmware > Manual Upgrade in the device web interface."
@@ -42,6 +44,8 @@ class SodolaFirmwareUpdate(SodolaEntity, UpdateEntity):
         status = self.coordinator.data.get("firmware_catalog", {}).get("status", "not_checked")
         return {
             "catalog_status": status,
+            "catalog_error": self.coordinator.data.get("firmware_catalog", {}).get("error"),
+            "installed_firmware": self.installed_version,
             "manual_upgrade_url": f"http://{self.coordinator.entry.data[CONF_HOST]}/",
             "install_method": "device_web_interface",
         }
