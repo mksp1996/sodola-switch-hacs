@@ -71,6 +71,8 @@ class SodolaOptionsFlow(config_entries.OptionsFlow):
                     return self.async_create_entry(title="", data={
                         CONF_INTERVAL: user_input[CONF_INTERVAL],
                         CONF_METRICS: mappings,
+                        'web_username': user_input.get('web_username', 'admin'),
+                        'web_password': user_input.get('web_password', ''),
                         CONF_FIRMWARE_CHECK: user_input.get(CONF_FIRMWARE_CHECK, False),
                         CONF_FIRMWARE_OID: firmware_oid,
                     })
@@ -86,6 +88,8 @@ class SodolaOptionsFlow(config_entries.OptionsFlow):
             vol.Required(CONF_INTERVAL, default=current[CONF_INTERVAL]): vol.All(vol.Coerce(int), vol.Range(min=15, max=600)),
             vol.Optional(CONF_FIRMWARE_CHECK, default=current.get(CONF_FIRMWARE_CHECK, False)): bool,
             vol.Optional(CONF_FIRMWARE_OID, default=current.get(CONF_FIRMWARE_OID, "")): str,
+            vol.Optional('web_username', default=self.config_entry.options.get('web_username', 'admin')): str,
+            vol.Optional('web_password', default=self.config_entry.options.get('web_password', '')): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
             vol.Optional(CONF_METRICS, default=current.get(CONF_METRICS, "{}")): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         })
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
