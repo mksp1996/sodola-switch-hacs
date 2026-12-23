@@ -102,7 +102,7 @@ class SodolaSensor(SodolaEntity, SensorEntity):
         if self.section == "metrics":
             return {"source": self.coordinator.data.get("metric_sources", {}).get(self.key)}
         if self.section == "firmware_catalog":
-            return {"official_catalog": FIRMWARE_CATALOG_URL}
+            return {"official_catalog": FIRMWARE_CATALOG_URL, "error": self.coordinator.data.get("firmware_catalog", {}).get("error")}
         if self.section != "ports":
             return None
         port = self.coordinator.data["ports"].get(self.idx, {})
