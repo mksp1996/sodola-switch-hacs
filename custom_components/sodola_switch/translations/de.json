@@ -31,7 +31,9 @@
           "interval": "Abfrageintervall (Sekunden)",
           "metrics": "Eigene OID-Zuordnungen (JSON)",
           "firmware_check": "Öffentlichen SODOLA-Firmwarekatalog prüfen (Internet)",
-          "firmware_oid": "Optionale OID der Firmwareversion"
+          "firmware_oid": "Optionale OID der Firmwareversion",
+          "web_username": "Web-Benutzername",
+          "web_password": "Web-Passwort (optional, leer = deaktiviert)"
         }
       }
     },
