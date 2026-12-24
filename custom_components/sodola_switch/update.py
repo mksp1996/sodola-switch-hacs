@@ -23,7 +23,13 @@ class SodolaFirmwareUpdate(SodolaEntity, UpdateEntity):
 
     @property
     def latest_version(self):
-        value = self.coordinator.data.get("firmware_catalog", {}).get("latest_version")
+        catalog = self.coordinator.data.get("firmware_catalog", {})
+        if catalog.get("status") == "no_public_update":
+            # HA compares versions to determine update availability. Use the
+            # installed version as a no-update sentinel only for an explicit
+            # vendor no-update result, not as a claimed published version.
+            return self.installed_version if dotted_version(self.installed_version) else None
+        value = catalog.get("latest_version")
         # No guessing and no downgrade offers.
         return value if dotted_version(value) and dotted_version(self.installed_version) else None
 
@@ -46,6 +52,7 @@ class SodolaFirmwareUpdate(SodolaEntity, UpdateEntity):
             "catalog_status": status,
             "catalog_error": self.coordinator.data.get("firmware_catalog", {}).get("error"),
             "installed_firmware": self.installed_version,
+            "published_latest_version": self.coordinator.data.get("firmware_catalog", {}).get("latest_version"),
             "manual_upgrade_url": f"http://{self.coordinator.entry.data[CONF_HOST]}/",
             "install_method": "device_web_interface",
         }
