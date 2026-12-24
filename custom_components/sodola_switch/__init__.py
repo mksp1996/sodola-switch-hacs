@@ -1,4 +1,6 @@
 """SODOLA Switch integration."""
+from pathlib import Path
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
@@ -8,6 +10,13 @@ from .coordinator import SodolaCoordinator
 from .snmp import SnmpClient, SnmpError
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.UPDATE]
+
+async def async_setup(hass, config):
+    await hass.http.async_register_static_paths([
+        StaticPathConfig("/sodola_switch/sodola-switch-card.js",
+                         str(Path(__file__).parent / "www" / "sodola-switch-card.js"), False)
+    ])
+    return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     client = await hass.async_add_executor_job(SnmpClient, entry.data[CONF_HOST], entry.data[CONF_PORT], entry.data[CONF_COMMUNITY])
