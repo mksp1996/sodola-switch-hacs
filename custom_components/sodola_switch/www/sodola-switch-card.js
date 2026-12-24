@@ -1,0 +1,41 @@
+class SodolaSwitchCard extends HTMLElement {
+ setConfig(c){if(!c.device_id)throw Error("device_id erforderlich");this.config=c;this.render();}
+ set hass(h){this._hass=h;this.render();}
+ getCardSize(){return 7;}
+ static getStubConfig(){return {device_id:""};}
+ render(){
+ if(!this.config||!this._hass)return;
+ const h=this._hass,d=this.config.device_id, registry=Object.values(h.entities||{}).filter(e=>e.device_id===d&&e.platform==="sodola_switch");
+ const states=registry.map(e=>({e,s:h.states[e.entity_id]})).filter(x=>x.s);
+ const find=(suffix)=>states.find(x=>x.e.unique_id?.endsWith(suffix));
+ const val=x=>x&&!["unknown","unavailable"].includes(x.s.state)?x.s.state:null;
+ const fmt=x=>val(x)===null?"–":val(x)+" "+(x.s.attributes.unit_of_measurement||"");
+ const ports=states.filter(x=>/_port_\d+_link$/.test(x.e.unique_id||"")).map(x=>({x,i:Number(x.e.unique_id.match(/_port_(\d+)_link$/)[1])})).sort((a,b)=>a.i-b.i);
+ const rate=(p,k)=>find("_ports_"+p.i+"_"+k+"_rate");
+ const total=k=>{const a=ports.map(p=>val(rate(p,k))).filter(v=>v!==null).map(Number).filter(Number.isFinite);return a.length?a.reduce((a,b)=>a+b,0).toFixed(2)+" Mbit/s":"–";};
+ const root=this.shadowRoot||this.attachShadow({mode:"open"});root.replaceChildren();
+ const style=document.createElement("style");style.textContent=`
+ ha-card{padding:18px;border:2px solid #e6ca35;box-shadow:0 0 15px #e6ca3566;border-radius:22px;color:var(--primary-text-color);background:var(--ha-card-background,var(--card-background-color))}
+ h2,h3{color:var(--primary-text-color);margin:0 0 8px} h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em} .muted{color:var(--secondary-text-color);font-size:13px}
+ .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.chip,.panel{background:var(--secondary-background-color);border-radius:12px;padding:10px}.panel{margin-top:12px}.face{background:linear-gradient(#292929,#111);border:1px solid #e6ca35;border-radius:14px;padding:18px 10px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.port{background:none;border:0;color:#ddd;cursor:pointer;padding:0;min-width:0}.jack{display:block;border:2px solid var(--led);border-radius:7px;height:34px;margin-top:5px;background:#111;box-shadow:0 0 7px var(--led);position:relative}.jack:before{content:"";position:absolute;inset:8px 5px;background:#030303;border:2px solid #444}.jack:after{content:"";position:absolute;top:3px;left:5px;width:10px;height:4px;background:var(--led);border-radius:2px}.line{display:flex;justify-content:space-between;gap:8px;padding:5px 0}.line button{background:none;border:0;color:var(--primary-text-color);cursor:pointer;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ `;root.append(style);
+ const el=(tag,txt,cls,parent)=>{const n=document.createElement(tag);if(txt!==null)n.textContent=txt;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
+ const card=el("ha-card",null,null,root),device=h.devices?.[d];
+ el("h2",device?.name_by_user||device?.name||"SODOLA Switch",null,card);
+ el("div",[device?.model,val(find("_system_firmware")),device?.configuration_url].filter(Boolean).join(" · "),"muted",card);
+ if(!states.length){el("div","Keine SODOLA-Entitäten gefunden. Geräte-ID prüfen.","panel",card);return;}
+ const chips=el("div",null,"chips",card);
+ for(const t of ["Laufzeit "+fmt(find("_system_uptime")),"Ports "+ports.filter(p=>val(p.x)==="on").length+"/"+ports.length,"↓ "+total("rx"),"↑ "+total("tx")])el("span",t,"chip",chips);
+ const face=el("div",null,"face",card);
+ const more=x=>{if(x)this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:x.e.entity_id},bubbles:true,composed:true}));};
+ ports.forEach((p,i)=>{const speed=Number(val(find("_ports_"+p.i+"_speed")));const on=val(p.x)==="on";const color=on?(speed>=10000?"#00dbe9":speed>=1000?"#63df99":"#ffa526"):"#555";const b=el("button",String(i+1),"port",face);b.style.setProperty("--led",color);b.title=p.x.s.attributes.friendly_name||"Port";el("span",null,"jack",b);b.onclick=()=>more(p.x);});
+ const panel=title=>{const p=el("section",null,"panel",card);el("h3",title,null,p);return p;};
+ const metrics=panel("System");const grid=el("div",null,"grid",metrics);
+ for(const [label,key] of [["CPU","cpu_usage"],["RAM","memory_usage"],["CPU-Temperatur","cpu_temperature"],["Gehäuse","chassis_temperature"],["PHY","phy_temperature"],["Lüfter","fan_rpm"]]){const x=find("_metrics_"+key);const n=el("div",null,"chip",grid);el("div",label,"muted",n);el("strong",fmt(x),null,n);}
+ const traffic=panel("Traffic · live");el("div","↓ "+total("rx")+"  ·  ↑ "+total("tx"),null,traffic);
+ const details=panel("Portdetails");
+ ports.forEach((p,i)=>{const row=el("div",null,"line",details);const b=el("button","Port "+(i+1)+" · "+fmt(find("_ports_"+p.i+"_speed")),null,row);b.onclick=()=>more(p.x);el("span","↓ "+fmt(rate(p,"rx"))+" ↑ "+fmt(rate(p,"tx")),"muted",row);});
+ }
+}
+if(!customElements.get("sodola-switch-card"))customElements.define("sodola-switch-card",SodolaSwitchCard);
+window.customCards=window.customCards||[];window.customCards.push({type:"sodola-switch-card",name:"SODOLA Switch",description:"Switch-Portübersicht und Live-Telemetrie"});
