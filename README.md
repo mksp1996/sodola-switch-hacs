@@ -84,3 +84,18 @@ python -m compileall -q custom_components
 Sources: [SODOLA product documentation](https://www.sodola-network.com/products/sodola-6-port-10g-easy-web-managed-switch-4x-10g-rj45-2x-10g-sfp-ports-link-aggregation-qos-vlan-igmp-10g-switch-for-network-management), [IF-MIB RFC 2863](https://www.rfc-editor.org/rfc/rfc2863), [ENTITY-SENSOR-MIB RFC 3433](https://www.rfc-editor.org/rfc/rfc3433), [HOST-RESOURCES-MIB RFC 2790](https://www.rfc-editor.org/rfc/rfc2790), [PySNMP 7.1 documentation](https://docs.lextudio.com/pysnmp/v7.1/).
 
 Independent community project, not affiliated with SODOLA or Home Assistant.
+
+## Lovelace card (experimental, 0.4.0)
+
+Add a JavaScript module resource in Settings → Dashboards → Resources:
+
+`/sodola_switch/sodola-switch-card.js?v=0.4.0`
+
+Add a manual dashboard card:
+
+```yaml
+type: custom:sodola-switch-card
+device_id: YOUR_DEVICE_ID
+```
+
+Copy the device ID from the URL of the SODOLA device page (after /config/devices/device/). The card discovers its entities automatically. Live traffic, port links and hardware metrics are read-only. Historical traffic, health scoring, LAG and LLDP are not yet implemented.
