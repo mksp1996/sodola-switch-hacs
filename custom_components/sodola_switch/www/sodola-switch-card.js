@@ -18,6 +18,15 @@ class SodolaSwitchCard extends HTMLElement {
  const find=(suffix)=>states.find(x=>x.e.unique_id?.endsWith(suffix));
  const val=x=>x&&!["unknown","unavailable"].includes(x.s.state)?x.s.state:null;
  const fmt=x=>val(x)===null?"–":val(x)+" "+(x.s.attributes.unit_of_measurement||"");
+ const uptime=x=>{
+ const v=val(x);if(v===null)return "–";
+ const factors={s:1,min:60,h:3600,d:86400,ms:0.001};
+ const factor=factors[x.s.attributes.unit_of_measurement];
+ const seconds=Number(v)*factor;
+ if(!Number.isFinite(seconds)||seconds<0)return "–";
+ const minutes=Math.floor(seconds/60+1e-8);
+ return Math.floor(minutes/1440)+" T "+Math.floor(minutes%1440/60)+" Std. "+minutes%60+" Min.";
+ };
  const ports=states.filter(x=>/_port_\d+_link$/.test(x.e.unique_id||"")).map(x=>({x,i:Number(x.e.unique_id.match(/_port_(\d+)_link$/)[1])})).sort((a,b)=>a.i-b.i);
  const rate=(p,k)=>find("_ports_"+p.i+"_"+k+"_rate");
  const total=k=>{const a=ports.map(p=>val(rate(p,k))).filter(v=>v!==null).map(Number).filter(Number.isFinite);return a.length?a.reduce((a,b)=>a+b,0).toFixed(2)+" Mbit/s":"–";};
@@ -33,7 +42,7 @@ class SodolaSwitchCard extends HTMLElement {
  el("div",[device?.model,val(find("_system_firmware")),device?.configuration_url].filter(Boolean).join(" · "),"muted",card);
  if(!states.length||!states.some(x=>x.e.unique_id)){el("div","Keine vollständigen SODOLA-Entitätsdaten gefunden. Bitte mit einem Administratorkonto testen.","panel",card);return;}
  const chips=el("div",null,"chips",card);
- for(const t of ["Laufzeit "+fmt(find("_system_uptime")),"Ports "+ports.filter(p=>val(p.x)==="on").length+"/"+ports.length,"↓ "+total("rx"),"↑ "+total("tx")])el("span",t,"chip",chips);
+ for(const t of ["Laufzeit "+uptime(find("_system_uptime")),"Ports "+ports.filter(p=>val(p.x)==="on").length+"/"+ports.length,"↓ "+total("rx"),"↑ "+total("tx")])el("span",t,"chip",chips);
  const face=el("div",null,"face",card);
  const more=x=>{if(x)this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:x.e.entity_id},bubbles:true,composed:true}));};
  ports.forEach((p,i)=>{const speed=Number(val(find("_ports_"+p.i+"_speed")));const on=val(p.x)==="on";const color=on?(speed>=10000?"#00dbe9":speed>=1000?"#63df99":"#ffa526"):"#555";const b=el("button",String(i+1),"port",face);b.style.setProperty("--led",color);b.title=p.x.s.attributes.friendly_name||"Port";el("span",null,"jack",b);b.onclick=()=>more(p.x);});
