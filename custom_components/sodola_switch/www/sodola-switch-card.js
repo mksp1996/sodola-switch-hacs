@@ -1,12 +1,20 @@
 class SodolaSwitchCard extends HTMLElement {
  setConfig(c){if(!c.device_id)throw Error("device_id erforderlich");this.config=c;this.render();}
- set hass(h){this._hass=h;this.render();}
+ set hass(h){this._hass=h;this.loadRegistry();this.render();}
+ async loadRegistry(){
+ const h=this._hass;if(!h||this._registryLoading||this._registry)return;
+ this._registryLoading=true;
+ try{this._registry=await h.callWS({type:"config/entity_registry/list"});this.render();}
+ catch(e){this._registryError=true;this.render();}
+ finally{this._registryLoading=false;}
+ }
  getCardSize(){return 7;}
  static getStubConfig(){return {device_id:""};}
  render(){
  if(!this.config||!this._hass)return;
- const h=this._hass,d=this.config.device_id, registry=Object.values(h.entities||{}).filter(e=>e.device_id===d&&e.platform==="sodola_switch");
+ const h=this._hass,d=this.config.device_id, registry=(this._registry||Object.values(h.entities||{})).filter(e=>e.device_id===d&&e.platform==="sodola_switch");
  const states=registry.map(e=>({e,s:h.states[e.entity_id]})).filter(x=>x.s);
+ if(!this._registry&&this._registryLoading){const root=this.shadowRoot||this.attachShadow({mode:"open"});root.textContent="SODOLA: Entitäten werden geladen …";return;}
  const find=(suffix)=>states.find(x=>x.e.unique_id?.endsWith(suffix));
  const val=x=>x&&!["unknown","unavailable"].includes(x.s.state)?x.s.state:null;
  const fmt=x=>val(x)===null?"–":val(x)+" "+(x.s.attributes.unit_of_measurement||"");
@@ -23,7 +31,7 @@ class SodolaSwitchCard extends HTMLElement {
  const card=el("ha-card",null,null,root),device=h.devices?.[d];
  el("h2",device?.name_by_user||device?.name||"SODOLA Switch",null,card);
  el("div",[device?.model,val(find("_system_firmware")),device?.configuration_url].filter(Boolean).join(" · "),"muted",card);
- if(!states.length){el("div","Keine SODOLA-Entitäten gefunden. Geräte-ID prüfen.","panel",card);return;}
+ if(!states.length||!states.some(x=>x.e.unique_id)){el("div","Keine vollständigen SODOLA-Entitätsdaten gefunden. Bitte mit einem Administratorkonto testen.","panel",card);return;}
  const chips=el("div",null,"chips",card);
  for(const t of ["Laufzeit "+fmt(find("_system_uptime")),"Ports "+ports.filter(p=>val(p.x)==="on").length+"/"+ports.length,"↓ "+total("rx"),"↑ "+total("tx")])el("span",t,"chip",chips);
  const face=el("div",null,"face",card);
