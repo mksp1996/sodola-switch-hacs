@@ -17,7 +17,11 @@ class SodolaSwitchCard extends HTMLElement {
  if(!this._registry&&this._registryLoading){const root=this.shadowRoot||this.attachShadow({mode:"open"});root.textContent="SODOLA: Entitäten werden geladen …";return;}
  const find=(suffix)=>states.find(x=>x.e.unique_id?.endsWith(suffix));
  const val=x=>x&&!["unknown","unavailable"].includes(x.s.state)?x.s.state:null;
- const fmt=x=>val(x)===null?"–":val(x)+" "+(x.s.attributes.unit_of_measurement||"");
+ const number=n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(n);
+ const factors={"bit/s":1,"kbit/s":1e3,"Mbit/s":1e6,"Gbit/s":1e9,"Tbit/s":1e12,"bps":1,"kbps":1e3,"Mbps":1e6,"Gbps":1e9,"B/s":8,"kB/s":8e3,"MB/s":8e6,"GB/s":8e9,"KiB/s":8192,"MiB/s":8388608,"GiB/s":8589934592};
+ const bits=x=>{const v=val(x);return v===null?NaN:Number(v)*factors[x.s.attributes.unit_of_measurement];};
+ const formatRate=n=>{if(!Number.isFinite(n)||n<0)return "–";const units=["bit/s","kbit/s","Mbit/s","Gbit/s","Tbit/s"];let i=0;while(n>=1000&&i<units.length-1){n/=1000;i++;}return number(n)+" "+units[i];};
+ const fmt=x=>{const v=val(x);if(v===null)return "–";const u=x.s.attributes.unit_of_measurement||"";if(Object.hasOwn(factors,u))return formatRate(bits(x));return (Number.isFinite(Number(v))?number(Number(v)):v)+(u?" "+u:"");};
  const uptime=x=>{
  const v=val(x);if(v===null)return "–";
  const factors={s:1,min:60,h:3600,d:86400,ms:0.001};
@@ -29,7 +33,7 @@ class SodolaSwitchCard extends HTMLElement {
  };
  const ports=states.filter(x=>/_port_\d+_link$/.test(x.e.unique_id||"")).map(x=>({x,i:Number(x.e.unique_id.match(/_port_(\d+)_link$/)[1])})).sort((a,b)=>a.i-b.i);
  const rate=(p,k)=>find("_ports_"+p.i+"_"+k+"_rate");
- const total=k=>{const a=ports.map(p=>val(rate(p,k))).filter(v=>v!==null).map(Number).filter(Number.isFinite);return a.length?a.reduce((a,b)=>a+b,0).toFixed(2)+" Mbit/s":"–";};
+ const total=k=>{const a=ports.map(p=>bits(rate(p,k))).filter(Number.isFinite);return a.length?formatRate(a.reduce((a,b)=>a+b,0)):"–";};
  const root=this.shadowRoot||this.attachShadow({mode:"open"});root.replaceChildren();
  const style=document.createElement("style");style.textContent=`
  ha-card{padding:18px;border:2px solid #e6ca35;box-shadow:0 0 15px #e6ca3566;border-radius:22px;color:var(--primary-text-color);background:var(--ha-card-background,var(--card-background-color))}
@@ -45,7 +49,7 @@ class SodolaSwitchCard extends HTMLElement {
  for(const t of ["Laufzeit "+uptime(find("_system_uptime")),"Ports "+ports.filter(p=>val(p.x)==="on").length+"/"+ports.length,"↓ "+total("rx"),"↑ "+total("tx")])el("span",t,"chip",chips);
  const face=el("div",null,"face",card);
  const more=x=>{if(x)this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:x.e.entity_id},bubbles:true,composed:true}));};
- ports.forEach((p,i)=>{const speed=Number(val(find("_ports_"+p.i+"_speed")));const on=val(p.x)==="on";const color=on?(speed>=10000?"#00dbe9":speed>=1000?"#63df99":"#ffa526"):"#555";const b=el("button",String(i+1),"port",face);b.style.setProperty("--led",color);b.title=p.x.s.attributes.friendly_name||"Port";el("span",null,"jack",b);b.onclick=()=>more(p.x);});
+ ports.forEach((p,i)=>{const speed=bits(find("_ports_"+p.i+"_speed"))/1e6;const on=val(p.x)==="on";const color=on?(speed>=10000?"#00dbe9":speed>=1000?"#63df99":"#ffa526"):"#555";const b=el("button",String(i+1),"port",face);b.style.setProperty("--led",color);b.title=p.x.s.attributes.friendly_name||"Port";el("span",null,"jack",b);b.onclick=()=>more(p.x);});
  const panel=title=>{const p=el("section",null,"panel",card);el("h3",title,null,p);return p;};
  const metrics=panel("System");const grid=el("div",null,"grid",metrics);
  for(const [label,key] of [["CPU","cpu_usage"],["RAM","memory_usage"],["CPU-Temperatur","cpu_temperature"],["Gehäuse","chassis_temperature"],["PHY","phy_temperature"],["Lüfter","fan_rpm"]]){const x=find("_metrics_"+key);const n=el("div",null,"chip",grid);el("div",label,"muted",n);el("strong",fmt(x),null,n);}
