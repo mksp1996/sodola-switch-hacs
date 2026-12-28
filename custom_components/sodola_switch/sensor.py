@@ -25,6 +25,21 @@ PORT_FIELDS = {
     "rx_errors": ("Receive errors", None, None, SensorStateClass.TOTAL_INCREASING),
     "tx_errors": ("Transmit errors", None, None, SensorStateClass.TOTAL_INCREASING),
 }
+FIBER_FIELDS = {
+    "temperature": ("SFP temperature", UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT),
+    "voltage": ("SFP voltage", "V", SensorDeviceClass.VOLTAGE, SensorStateClass.MEASUREMENT),
+    "current": ("SFP current", "mA", SensorDeviceClass.CURRENT, SensorStateClass.MEASUREMENT),
+    "tx_power": ("SFP optical TX power", "mW", SensorDeviceClass.POWER, SensorStateClass.MEASUREMENT),
+    "rx_power": ("SFP optical RX power", "mW", SensorDeviceClass.POWER, SensorStateClass.MEASUREMENT),
+    "wavelength": ("SFP wavelength", "nm", None, None),
+    "bitrate": ("SFP nominal bitrate", UnitOfDataRate.MEGABITS_PER_SECOND, SensorDeviceClass.DATA_RATE, None),
+    **{key: ("SFP " + label, None, None, None) for key, label in (
+        ("transceiver", "transceiver"), ("connector", "connector"), ("standard", "standard"),
+        ("media", "transmission media"), ("vendor_oui", "vendor OUI"), ("vendor_name", "vendor"),
+        ("vendor_part", "part number"), ("vendor_revision", "revision"),
+        ("vendor_serial", "serial number"), ("date_code", "date code"),
+    )},
+}
 KIND = {
     "temperature": (UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE),
     "rpm": ("rpm", None),
@@ -49,6 +64,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 if not key.endswith("_rate") and port.get(key) is None:
                     continue
                 entities.append(SodolaSensor(coordinator, "ports", key, desc, idx, port["name"]))
+        for idx in data.get("fiber", {}):
+            for key, desc in FIBER_FIELDS.items():
+                entities.append(SodolaSensor(coordinator, "fiber", key, desc, idx, f"TE{idx + 1}", diagnostic=True))
         for idx, item in data["physical"].items():
             unit, device_class = KIND[item["kind"]]
             entities.append(SodolaSensor(coordinator, "physical", "value",
@@ -103,6 +121,8 @@ class SodolaSensor(SodolaEntity, SensorEntity):
             return {"source": self.coordinator.data.get("metric_sources", {}).get(self.key)}
         if self.section == "firmware_catalog":
             return {"official_catalog": FIRMWARE_CATALOG_URL, "error": self.coordinator.data.get("firmware_catalog", {}).get("error")}
+        if self.section == "fiber":
+            return {"source": "web_api", "optical_port": f"TE{self.idx + 1}"}
         if self.section != "ports":
             return None
         port = self.coordinator.data["ports"].get(self.idx, {})
