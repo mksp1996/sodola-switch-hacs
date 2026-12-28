@@ -89,6 +89,14 @@ class SodolaCoordinator(DataUpdateCoordinator):
                             result["metric_sources"][key] = "web_api"
                 except (aiohttp.ClientError, OSError, ValueError, KeyError, TypeError, TimeoutError):
                     _LOGGER.debug("Optional SODOLA web telemetry unavailable")
+            # Optical telemetry is optional and isolated from SNMP and CPU/RAM.
+            result["fiber"] = {}
+            if self.web and is_target_model(info):
+                try:
+                    async with asyncio.timeout(18):
+                        result["fiber"] = await self.web.read_fiber()
+                except (aiohttp.ClientError, OSError, ValueError, KeyError, TypeError, TimeoutError):
+                    _LOGGER.debug("Optional SODOLA optical telemetry unavailable")
             # Vendor catalog is independent of the local SNMP timeout. A failure
             # never makes the device's SNMP sensors unavailable.
             result["firmware_catalog"] = await self.firmware_catalog.check(
