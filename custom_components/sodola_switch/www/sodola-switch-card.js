@@ -8,7 +8,7 @@ class SodolaSwitchCard extends HTMLElement {
  catch(e){this._registryError=true;this.render();}
  finally{this._registryLoading=false;}
  }
- getCardSize(){return 7;}
+ getCardSize(){return 10;}
  static getStubConfig(){return {device_id:""};}
  render(){
  if(!this.config||!this._hass)return;
@@ -38,6 +38,7 @@ class SodolaSwitchCard extends HTMLElement {
  const style=document.createElement("style");style.textContent=`
  ha-card{padding:18px;border:2px solid #e6ca35;box-shadow:0 0 15px #e6ca3566;border-radius:22px;color:var(--primary-text-color);background:var(--ha-card-background,var(--card-background-color))}
  h2,h3{color:var(--primary-text-color);margin:0 0 8px} h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em} .muted{color:var(--secondary-text-color);font-size:13px}
+ .fiber-module{border:1px solid var(--divider-color,#7775);border-radius:12px;padding:12px;margin:9px 0}.fiber-status{font-size:13px;font-weight:600;margin:6px 0}.fiber-module details{margin-top:10px}.fiber-module summary{cursor:pointer;font-weight:600}.fiber-module .line span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.fiber-module .chip{min-width:0}.fiber-module strong{overflow-wrap:anywhere}
  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.chip,.panel{background:var(--secondary-background-color);border-radius:12px;padding:10px}.panel{margin-top:12px}.face{background:linear-gradient(#292929,#111);border:1px solid #e6ca35;border-radius:14px;padding:18px 10px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.port{background:none;border:0;color:#ddd;cursor:pointer;padding:0;min-width:0}.jack{display:block;border:2px solid var(--led);border-radius:7px;height:34px;margin-top:5px;background:#111;box-shadow:0 0 7px var(--led);position:relative}.jack:before{content:"";position:absolute;inset:8px 5px;background:#030303;border:2px solid #444}.jack:after{content:"";position:absolute;top:3px;left:5px;width:10px;height:4px;background:var(--led);border-radius:2px}.line{display:flex;justify-content:space-between;gap:8px;padding:5px 0}.line button{background:none;border:0;color:var(--primary-text-color);cursor:pointer;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
  `;root.append(style);
  const el=(tag,txt,cls,parent)=>{const n=document.createElement(tag);if(txt!==null)n.textContent=txt;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
@@ -56,6 +57,41 @@ class SodolaSwitchCard extends HTMLElement {
  const traffic=panel("Traffic · live");el("div","↓ "+total("rx")+"  ·  ↑ "+total("tx"),null,traffic);
  const details=panel("Portdetails");
  ports.forEach((p,i)=>{const row=el("div",null,"line",details);const b=el("button","Port "+(i+1)+" · "+fmt(find("_ports_"+p.i+"_speed")),null,row);b.onclick=()=>more(p.x);el("span","↓ "+fmt(rate(p,"rx"))+" ↑ "+fmt(rate(p,"tx")),"muted",row);});
+ const optical=states.filter(x=>/_fiber_\d+_present$/.test(x.e.unique_id||"")).map(x=>({x,i:Number(x.e.unique_id.match(/_fiber_(\d+)_present$/)[1])})).sort((a,b)=>a.i-b.i);
+ if(optical.length){
+   const section=panel("SFP+ · Glasfaserdiagnose");
+   this._fiberExpanded=this._fiberExpanded||new Set();
+   optical.forEach(({x,i})=>{
+     const lookup=k=>find("_fiber_"+i+"_"+k);
+     const present=val(x),loss=val(lookup("loss"));
+     const group=el("div",null,"fiber-module",section);
+     const header=el("div",null,"line",group);
+     const title=el("button","TE"+(i+1)+" · SFP+",null,header);title.onclick=()=>more(x);
+     const status=el("span",present==="on"?"Modul erkannt":present==="off"?"Nicht bestückt":"Nicht verfügbar",null,header);
+     status.style.color=present==="on"?"var(--success-color,#43a047)":"var(--secondary-text-color)";
+     if(present!=="on")return;
+     const signal=el("div",loss==="on"?"Kein optisches Signal":loss==="off"?"Optisches Signal vorhanden":"Signalstatus nicht verfügbar","fiber-status",group);
+     signal.style.color=loss==="on"?"var(--error-color,#dc2626)":loss==="off"?"var(--success-color,#43a047)":"var(--secondary-text-color)";
+     const data=el("div",null,"grid",group);
+     for(const [label,key] of [["Temperatur","temperature"],["Spannung","voltage"],["Stromstärke","current"],["Wellenlänge","wavelength"],["TX-Leistung","tx_power"],["RX-Leistung","rx_power"]]){
+       const field=lookup(key),tile=el("div",null,"chip",data);
+       el("div",label,"muted",tile);el("strong",fmt(field),null,tile);
+       if(field)tile.onclick=()=>more(field);
+     }
+     const inventory=el("details",null,null,group);
+     inventory.open=this._fiberExpanded.has(i);
+     el("summary","Modulinformationen",null,inventory);
+     inventory.ontoggle=()=>{if(inventory.open)this._fiberExpanded.add(i);else this._fiberExpanded.delete(i);};
+     for(const [label,key] of [["Transceiver","transceiver"],["Anschluss","connector"],["Ethernet-Standard","standard"],["Medium","media"],["Bitrate","bitrate"],["Hersteller-OUI","vendor_oui"],["Hersteller","vendor_name"],["Artikelnummer","vendor_part"],["Revision","vendor_revision"],["Seriennummer","vendor_serial"],["Datumscode","date_code"]]){
+       const row=el("div",null,"line",inventory);el("span",label,"muted",row);
+       const field=lookup(key);el("span",key==="bitrate"?fmt(field):val(field)??"–",null,row);
+     }
+   });
+ }else if(device?.model?.toUpperCase()==="SL510S-4T2XS"){
+   const section=panel("SFP+ · Glasfaserdiagnose");
+   el("div","Noch keine SFP-Daten. Web-Zugang in den Integrationsoptionen prüfen und auf die nächste Abfrage warten.","muted",section);
+ }
+
  }
 }
 if(!customElements.get("sodola-switch-card"))customElements.define("sodola-switch-card",SodolaSwitchCard);
