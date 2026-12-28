@@ -89,7 +89,7 @@ Independent community project, not affiliated with SODOLA or Home Assistant.
 
 Add a JavaScript module resource in Settings → Dashboards → Resources:
 
-`/sodola_switch/sodola-switch-card.js?v=0.4.0`
+`/sodola_switch/sodola-switch-card.js?v=0.5.0`
 
 Add a manual dashboard card:
 
@@ -99,3 +99,7 @@ device_id: YOUR_DEVICE_ID
 ```
 
 Copy the device ID from the URL of the SODOLA device page (after /config/devices/device/). The card discovers its entities automatically. Live traffic, port links and hardware metrics are read-only. Historical traffic, health scoring, LAG and LLDP are not yet implemented.
+
+## SFP+ optical diagnostics (0.5.0)
+
+On the SL510S-4T2XS, configure the existing optional web username/password in the integration options. The integration uses the authenticated read-only `diag_optical` and `diag_opticalIntf` GET commands to discover TE5/TE6 and read digital optical diagnostics. Module presence, signal loss, temperature, voltage, current, TX/RX optical power, wavelength, nominal bitrate and inventory are exposed as diagnostic entities. Signal loss and readings are unavailable when a module is absent; measured zero optical power is retained. A failed web request does not interrupt SNMP monitoring. No firmware or switch settings are modified. The Lovelace card adds an optical section with expandable module details; update the resource URL after installing.
