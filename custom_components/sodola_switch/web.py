@@ -5,6 +5,7 @@ import re
 import time
 
 import aiohttp
+from .fiber import parse_fiber_table, add_fiber_detail
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 
@@ -31,11 +32,11 @@ class WebClient:
         self.password = password
         self.cookies = aiohttp.CookieJar(unsafe=True)
 
-    async def request(self, session, cmd, form=None):
+    async def request(self, session, cmd, form=None, *, query=None):
         path = "set" if form is not None else "get"
         async with session.request("POST" if form is not None else "GET",
                                    f"{self.base}/cgi/{path}.cgi",
-                                   params={"cmd": cmd, "dummy": str(int(time.time()*1000))},
+                                   params={"cmd": cmd, "dummy": str(int(time.time()*1000)), **(query or {})},
                                    data=form, allow_redirects=False) as response:
             response.raise_for_status()
             payload = await response.json(content_type=None)
@@ -75,3 +76,17 @@ class WebClient:
                 except (aiohttp.ClientError, ValueError, KeyError, TypeError, TimeoutError):
                     if attempt:
                         raise
+
+    async def read_fiber(self):
+        """Read table and module inventory using the existing authenticated cookie jar."""
+        async with aiohttp.ClientSession(cookie_jar=self.cookies, timeout=aiohttp.ClientTimeout(total=5)) as session:
+            table = parse_fiber_table(await self.request(session, "diag_optical"))
+            for idx, item in table.items():
+                if item["present"] is True:
+                    try:
+                        detail = await self.request(session, "diag_opticalIntf", query={"port": str(idx)})
+                        add_fiber_detail(item, detail)
+                    except (aiohttp.ClientError, OSError, ValueError, KeyError, TypeError, TimeoutError):
+                        # Table readings remain valid if inventory is temporarily unavailable.
+                        continue
+            return table
